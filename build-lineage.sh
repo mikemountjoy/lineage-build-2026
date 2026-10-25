@@ -6,11 +6,11 @@ export PATH="$HOME/bin:$PATH"
 export LC_ALL=C
 PROFILE=${BUILD_PROFILE:-pixel}
 if [[ "${1:-}" == --profile ]]; then
-    [[ $# -ge 2 ]] || { echo "--profile needs pixel or realme6" >&2; exit 2; }
+    [[ $# -ge 2 ]] || { echo "--profile needs pixel, realme6 or realme6-24" >&2; exit 2; }
     PROFILE=$2
     shift 2
 fi
-case "$PROFILE" in pixel|realme6) ;; *) echo "Unknown profile: $PROFILE (choose pixel or realme6)" >&2; exit 2 ;; esac
+case "$PROFILE" in pixel|realme6|realme6-24) ;; *) echo "Unknown profile: $PROFILE (choose pixel, realme6 or realme6-24)" >&2; exit 2 ;; esac
 source "$SCRIPT_DIR/profiles/$PROFILE.conf"
 BRANCH=${BRANCH:-$PROFILE_BRANCH}
 export DEVICE BUILD_PROFILE="$PROFILE"
@@ -31,7 +31,7 @@ BUILD_MAX_SECONDS=${BUILD_MAX_SECONDS:-172800}
 ACTION=${1:-all}
 fail() { echo "ERROR: $*" >&2; exit 1; }
 usage() {
-    echo "Usage: $0 [--profile pixel|realme6] [check|check-network|sync|validate|build|all]"
+    echo "Usage: $0 [--profile pixel|realme6|realme6-24] [check|check-network|sync|validate|build|all]"
     echo "Default profile: pixel. Set BUILD_DIR, OUTPUT_DIR, JOBS, SYNC_JOBS as needed."
 }
 case "$ACTION" in
@@ -159,7 +159,13 @@ sync_sources() {
     retry_sync_step python3 "$SCRIPT_DIR/scripts/check_remotes.py" "$SCRIPT_DIR/local_manifests/$MANIFEST_NAME" "$BRANCH"
     STAGE=repo-init
     echo "Initializing $BRANCH manifest..."
-    retry_sync_step repo init -u https://github.com/LineageOS/android.git -b "$BRANCH" --git-lfs --no-clone-bundle
+    local reference_args=()
+    if [[ -n "${SOURCE_REFERENCE:-}" ]]; then
+        [[ -d "$SOURCE_REFERENCE/.repo/project-objects" ]] || fail "SOURCE_REFERENCE is not a repo source tree: $SOURCE_REFERENCE"
+        [[ $(cd "$SOURCE_REFERENCE" && pwd -P) != "$BUILD_DIR" ]] || fail "SOURCE_REFERENCE must be a different source tree."
+        reference_args=(--reference "$SOURCE_REFERENCE")
+    fi
+    retry_sync_step repo init -u https://github.com/LineageOS/android.git -b "$BRANCH" --git-lfs --no-clone-bundle "${reference_args[@]}"
     mkdir -p .repo/local_manifests
     cp "$SCRIPT_DIR/local_manifests/$MANIFEST_NAME" ".repo/local_manifests/$MANIFEST_NAME"
     printf '%s\n' "$PROFILE" > .lineage-profile
@@ -240,7 +246,7 @@ supervise --idle-timeout "$BUILD_IDLE_SECONDS" --max-seconds "$BUILD_MAX_SECONDS
         source build/envsetup.sh
         breakfast "$1" userdebug
         checks=(selinux_policy check-vintf-all)
-        if [[ "$BUILD_PROFILE" == realme6 ]]; then checks+=(recovery_sepolicy.cil); fi
+        if [[ "$BUILD_PROFILE" == realme6 || "$BUILD_PROFILE" == realme6-24 ]]; then checks+=(recovery_sepolicy.cil); fi
         echo "Validating SELinux and framework/vendor HAL compatibility before ROM compilation..."
         m "${checks[@]}" -j"$2" -k0
         if [[ "$3" != validate ]]; then m bacon -j"$2"; fi
@@ -264,7 +270,7 @@ for image in boot.img dtbo.img vendor_boot.img vbmeta.img recovery.img; do
 done
 supervise --idle-timeout "$SYNC_IDLE_SECONDS" --max-seconds 1800 -- \
     repo manifest -r -o "$OUTPUT_DIR/source-manifest.xml"
-if [[ "$PROFILE" == realme6 ]]; then
+if [[ "$PROFILE" == realme6 || "$PROFILE" == realme6-24 ]]; then
     cp "$BUILD_DIR/.lineage-source-fixes.json" "$OUTPUT_DIR/source-fixes.json"
     cp "$BUILD_DIR/.lineage-source-fixes.patch" "$OUTPUT_DIR/source-fixes.patch"
 fi

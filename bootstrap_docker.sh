@@ -17,12 +17,12 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || { echo "$1 requires a value" >&2; exit 2; }
             if [[ "$1" == --profile ]]; then PROFILE=$2; else ACTION=$2; fi
             shift 2 ;;
-        -h|--help) echo "Usage: $0 [--profile pixel|realme6] [--action check|check-network|sync|validate|build|all] [--detach]"; exit 0 ;;
+        -h|--help) echo "Usage: $0 [--profile pixel|realme6|realme6-24] [--action check|check-network|sync|validate|build|all] [--detach]"; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 case "$ACTION" in auto|check|check-network|sync|validate|build|all) ;; *) echo "Unknown action: $ACTION" >&2; exit 2 ;; esac
-case "$PROFILE" in pixel|realme6) ;; *) echo "Unknown profile: $PROFILE" >&2; exit 2 ;; esac
+case "$PROFILE" in pixel|realme6|realme6-24) ;; *) echo "Unknown profile: $PROFILE" >&2; exit 2 ;; esac
 if [[ "$ACTION" == auto ]]; then
     ACTION=all
     source_tree="$SCRIPT_DIR/android/$PROFILE"
@@ -57,10 +57,14 @@ done
 if [[ -d "$SCRIPT_DIR/docker_source/$PROFILE/lineage/.repo" ]]; then
     echo "Previous source tree is preserved in docker_source/$PROFILE/lineage. It is separate from android/$PROFILE; see README_DOCKER.md before redownloading."
 fi
-docker compose -f "$SCRIPT_DIR/docker_env/docker-compose.yml" config --quiet
-running=$(docker compose -f "$SCRIPT_DIR/docker_env/docker-compose.yml" ps --status running -q lineage-builder)
+compose_args=(-f "$SCRIPT_DIR/docker_env/docker-compose.yml")
+if [[ "$PROFILE" == realme6-24 ]]; then
+    compose_args+=(-f "$SCRIPT_DIR/docker_env/compose.realme6-24.yml")
+fi
+docker compose "${compose_args[@]}" config --quiet
+running=$(docker compose "${compose_args[@]}" ps --status running -q lineage-builder)
 [[ -z "$running" ]] || { echo "This profile already has a running workflow. Monitor it or stop it explicitly before launching again." >&2; exit 1; }
-docker compose -f "$SCRIPT_DIR/docker_env/docker-compose.yml" up -d --build
+docker compose "${compose_args[@]}" up -d --build
 echo "Started: profile=$PROFILE action=$ACTION (container startup does not mean workflow success)."
 echo "Host logs: $SCRIPT_DIR/docker_source/$PROFILE/logs"
 echo "Monitor until finished: bash \"$SCRIPT_DIR/monitor_docker.sh\" --profile $PROFILE"

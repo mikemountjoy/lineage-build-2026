@@ -3,24 +3,110 @@
 Sample out image file:
 /media/BIG_STORAGE/lineage-build-2026/android/realme6/out/target/product/RMX2001L1/lineage-21.0-20261024-UNOFFICIAL-RMX2001L1.zip
 
-Build automation for two separate devices:
+Build automation for two devices, with separate version profiles:
 
 | Profile | Phone / build target | Android base |
 | --- | --- | --- |
 | `pixel` | Pixel 8 Pro / `husky` | LineageOS 22.1 / Android 15 |
 | `realme6` | Realme 6 RMX2001 / `RMX2001L1` | LineageOS 21.0 / Android 14 |
+| `realme6-24` | Realme 6 RMX2001 / `RMX2001L1` | LineageOS 24.0 / Android 17 — experimental |
 
 **Status:** the automation and Docker setup pass CI. Remote access and actual
-`repo init` have been verified for both profiles. CI also exercises selected source
+`repo init` have been verified for the original `pixel` and `realme6` profiles. CI also exercises selected source
 checkouts; this is smaller than a full source sync. The Realme 6 build completed
 successfully on x86_64 Linux on October 24, 2026, including OTA metadata and ZIP
 integrity checks. Pixel full builds, Apple Silicon execution and phone boot tests
 remain unverified.
-These are historical Android releases; current security patch coverage is not claimed.
+Current security patch coverage is not claimed for these builds.
 
 The Realme profile uses community sources. Its target name is `RMX2001L1`; the phone
 model is RMX2001. Its vendor fingerprints reference RMX2002, so firmware and regional
 compatibility need checking before installation. See [Realme source details](REALME6.md).
+
+## Experimental LineageOS 24 for Realme 6
+
+The **`realme6-24`** profile attempts to build LineageOS 24.0 / Android 17 for
+`RMX2001L1`. This is a community device port: **successful compilation, booting
+and handset compatibility have not yet been established**. The completed
+LineageOS 21 build remains under the separate `realme6` profile.
+
+The first sync-and-build job was launched on **October 24, 2026 at 17:05 UTC**.
+Remote checks and `repo init` passed, and source synchronization started. All
+76 local workflow tests passed before launch; these test the automation, not a
+working Android 17 ROM. Use the monitor below for the job's current status.
+
+### Start the experimental build on Ubuntu
+
+Run from this repository's root as your regular user, with Docker Engine and
+Compose v2 available. The toolchain runs in an x86_64 Ubuntu 22.04 container;
+Android Studio is not required. Allow at least the workflow's 200 GiB fresh-sync
+disk budget, with additional space for compilation. This host has about 30 GiB
+RAM; start with four workers and retain the memory/disk watchdogs.
+
+The Docker profile requires the existing `android/realme6/.repo/project-objects`
+directory. It mounts that source tree **read-only** as a Git object reference to
+reduce downloads. Keep the original tree available while the experimental tree
+references its objects. Working files, logs and compiled outputs are separate.
+For a fresh machine without that reference, see the
+[native build alternative](#native-ubuntu-2204-alternative): select
+`--profile realme6-24` and leave `SOURCE_REFERENCE` unset.
+
+```bash
+JOBS=4 SYNC_JOBS=4 bash bootstrap_docker.sh --profile realme6-24 --action all --detach
+```
+
+`all` syncs the Android sources, prepares the pinned device dependencies, runs
+SELinux and framework/vendor HAL compatibility checks, then attempts `m bacon`.
+It exports artifacts only after a successful build and OTA integrity checks.
+The launcher refuses to replace an already running job.
+
+### Monitor, stop or resume
+
+Follow the existing job until it finishes:
+
+```bash
+bash monitor_docker.sh --profile realme6-24
+```
+
+Ctrl+C stops monitoring and leaves the job running. A container-start message is
+not build success; require the workflow's final `SUCCESS` and exit code 0.
+To stop the experimental job itself:
+
+```bash
+BUILD_PROFILE=realme6-24 docker compose -f docker_env/docker-compose.yml -f docker_env/compose.realme6-24.yml stop
+```
+
+After a failure, inspect its log and resolve the reported error. If source sync
+completed successfully, resume compilation using the downloaded sources and
+existing outputs:
+
+```bash
+JOBS=4 bash bootstrap_docker.sh --profile realme6-24 --action build --detach
+```
+
+If sync failed or was interrupted, rerun the original `--action all` command to
+resume downloads and attempt compilation afterward. Stop an active job before
+relaunching. Never change the existing `realme6` tree to the new branch.
+
+### Sources, logs and artifacts
+
+| Data | Path relative to this repository |
+| --- | --- |
+| Android 17 source tree | `android/realme6-24/` |
+| Build outputs | `android/realme6-24/out/target/product/RMX2001L1/` |
+| Logs and JSON run reports | `docker_source/realme6-24/logs/` |
+| Exported ROM, images and checksums, if successful | `docker_source/realme6-24/zips/` |
+
+The dependency manifest is [realme6-24.xml](local_manifests/realme6-24.xml).
+Initial adaptations cover kernel configuration, legacy USB, the vendor Wi-Fi ABI
+and missing VNDK libraries. Source changes are recorded and exported with a
+successful build. Further module, policy, toolchain and proprietary-blob failures
+may still need fixing. See the [source review and port details](REALME6-LINEAGE24.md).
+
+**A generated ZIP is not proof that it works on the phone.** The bundled
+bootloader/preloader firmware needs a compatibility review before installation;
+the handset must then be tested. The installation example below describes the
+existing LineageOS 21 artifacts, not a validated LineageOS 24 installation.
 
 ## Install on a Realme 6, or investigate a boot loop
 

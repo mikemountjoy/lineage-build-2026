@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Experimental mixed-generation port; reviewed pins, not boot-tested. -->
+  <remote name="realme-community" fetch="https://github.com/realme-mt6785-devs" />
+  <remote name="lineage-port" fetch="https://github.com/LineageOS" />
+  <remote name="aosp-port" fetch="https://android.googlesource.com" />
+  <project name="android_device_realme_RMX2001L1" path="device/realme/RMX2001L1" remote="realme-community" upstream="lineage-21" revision="e409983a594e7ed13295682c0e8077a5db343702" />
+  <project name="android_device_realme_RM6785-common" path="device/realme/RM6785-common" remote="realme-community" upstream="lineage-23.0" revision="e82c2c397f84f5969ccd5aad27ba8485fc258327" />
+  <project name="android_kernel_realme_mt6785" path="kernel/realme/mt6785" remote="realme-community" upstream="lineage-24.0" revision="cced91f927cd007458876d7191999e2af81c0254" />
+  <project name="proprietary_vendor_realme_RM6785-common" path="vendor/realme/RM6785-common" remote="realme-community" upstream="lineage-22.2" revision="012cc67ad5558c33af5b79f9fd763fc7ec1dbc00" />
+  <project name="android_hardware_mediatek" path="hardware/mediatek" remote="lineage-port" upstream="lineage-24.0" revision="43d88bb61a8689d75f57e98ffd4115a970832648" />
+  <project name="android_device_mediatek_sepolicy_vndr" path="device/mediatek/sepolicy_vndr" remote="lineage-port" upstream="lineage-24.0" revision="dfa114af03febcce88682c860b5fa45c95c56d99" />
+  <!-- v30 is absent from the Android 17 base but two vendor blobs still need it. -->
+  <project name="platform/prebuilts/vndk/v30" path="prebuilts/vndk/v30" remote="aosp-port" upstream="refs/tags/android-14.0.0_r67" revision="a611e7e1029c2975957b699009a3b952ef74a2d7" clone-depth="1" />
+</manifest>

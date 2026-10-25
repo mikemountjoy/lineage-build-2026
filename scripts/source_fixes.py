@@ -188,6 +188,9 @@ def prepare_hardware_overlay(root):
 def apply(directory, profile):
     if profile == 'pixel':
         return
+    if profile == 'realme6-24':
+        from source_fixes_24 import apply as apply_experimental
+        return apply_experimental(directory)
     if profile != 'realme6':
         raise ValueError(f'Unknown source-fix profile: {profile}')
     root = Path(directory)

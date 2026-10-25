@@ -37,7 +37,7 @@ case "$*" in
     if [[ "${TEST_REMOTE_FAIL:-0}" == 1 ]]; then echo 'fatal: network unavailable' >&2; exit 128; fi
     printf '1234567890abcdef refs/heads/mock\n'; exit 0 ;;
   *lfs*|*GIT_AUTHOR_IDENT*) exit 0 ;;
-  *branch.default.merge*) if [[ "$BUILD_PROFILE" == realme6 ]]; then default_branch=refs/heads/lineage-21.0; else default_branch=refs/heads/lineage-22.1; fi
+  *branch.default.merge*) if [[ "$BUILD_PROFILE" == realme6-24 ]]; then default_branch=refs/heads/lineage-24.0; elif [[ "$BUILD_PROFILE" == realme6 ]]; then default_branch=refs/heads/lineage-21.0; else default_branch=refs/heads/lineage-22.1; fi
     echo "${TEST_EXISTING_BRANCH:-$default_branch}" ;;
 esac
 ''')
@@ -57,7 +57,9 @@ sync)
     touch .test-hung-once
     exec sleep 60
   fi
-  if [[ "$BUILD_PROFILE" == realme6 ]]; then
+  if [[ "$BUILD_PROFILE" == realme6-24 ]]; then
+    manifest=realme6-24.xml; vendor=vendor/realme/RM6785-common; makefile=RM6785-common-vendor.mk
+  elif [[ "$BUILD_PROFILE" == realme6 ]]; then
     manifest=realme6.xml; vendor=vendor/realme/RM6785-common; makefile=RM6785-common-vendor.mk
   else
     manifest=husky.xml; vendor=vendor/google/husky; makefile=husky-vendor.mk
@@ -182,6 +184,33 @@ for path in sys.argv[2:-1]:
         trace = self.trace()
         self.assertLess(trace.index('m selinux_policy check-vintf-all recovery_sepolicy.cil -j2 -k0'),
                         trace.index('m bacon -j2'))
+
+    def test_experimental_sync_uses_separate_identity_and_manifest(self):
+        result = self.run_workflow('sync', BUILD_PROFILE='realme6-24')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('-b lineage-24.0', self.trace())
+        self.assertEqual((self.source / '.lineage-profile').read_text().strip(), 'realme6-24')
+        checkpoint = json.loads((self.source / '.lineage-sync.json').read_text())
+        self.assertEqual(checkpoint['branch'], 'lineage-24.0')
+        self.assertEqual(checkpoint['profile'], 'realme6-24')
+        self.assertEqual((self.source / '.repo/local_manifests/realme6-24.xml').read_bytes(),
+                         (ROOT / 'local_manifests/realme6-24.xml').read_bytes())
+
+    def test_experimental_profile_refuses_existing_realme_tree(self):
+        self.source.mkdir()
+        (self.source / '.lineage-profile').write_text('realme6\n')
+        result = self.run_workflow('sync', BUILD_PROFILE='realme6-24')
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn('Source tree belongs to another profile', result.stdout)
+        self.assertNotIn('init ', self.trace())
+
+    def test_source_reference_must_be_a_different_repo_tree(self):
+        reference = self.base / 'reference'
+        reference.mkdir()
+        result = self.run_workflow('sync', SOURCE_REFERENCE=str(reference))
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn('SOURCE_REFERENCE is not a repo source tree', result.stdout)
+        self.assertNotIn('init ', self.trace())
 
     def test_integration_failure_stops_before_rom_compilation(self):
         result = self.run_workflow(TEST_VALIDATION_EXIT='6')
@@ -534,7 +563,7 @@ class DockerConfigurationTests(unittest.TestCase):
     def test_profiles_use_isolated_linux_sources_and_amd64(self):
         import json
         volumes = []
-        for profile in ('pixel', 'realme6'):
+        for profile in ('pixel', 'realme6', 'realme6-24'):
             env = dict(os.environ, BUILD_PROFILE=profile, BUILD_ACTION='sync')
             env.pop('COMPOSE_PROJECT_NAME', None)
             config = json.loads(subprocess.check_output(
@@ -551,7 +580,22 @@ class DockerConfigurationTests(unittest.TestCase):
             for volume in service['volumes']:
                 if volume['type'] == 'bind' and volume['target'] != '/android/lineage':
                     self.assertIn('/docker_source/' + profile + '/', volume['source'])
-        self.assertEqual(len(set(volumes)), 2)
+        self.assertEqual(len(set(volumes)), 3)
+
+    @unittest.skipUnless(shutil.which('docker'), 'Compose CLI is unavailable')
+    def test_experimental_source_reference_is_read_only(self):
+        env = dict(os.environ, BUILD_PROFILE='realme6-24')
+        env.pop('COMPOSE_PROJECT_NAME', None)
+        config = json.loads(subprocess.check_output(
+            ['docker', 'compose', '-f', str(ROOT / 'docker_env/docker-compose.yml'),
+             '-f', str(ROOT / 'docker_env/compose.realme6-24.yml'), 'config', '--format', 'json'],
+            env=env, text=True))
+        service = config['services']['lineage-builder']
+        reference = next(v for v in service['volumes'] if v['target'] == '/android/reference')
+        self.assertTrue(reference['read_only'])
+        self.assertEqual(reference['source'], str(ROOT / 'android/realme6'))
+        source = next(v for v in service['volumes'] if v['target'] == '/android/lineage')
+        self.assertNotEqual(source['source'], reference['source'])
 
     def test_mac_launcher_defaults_to_sync_and_two_workers(self):
         with tempfile.TemporaryDirectory() as directory:

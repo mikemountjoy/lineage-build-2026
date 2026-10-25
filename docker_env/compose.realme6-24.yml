@@ -1,0 +1,12 @@
+# Read-only object reference for the experimental tree; no shared build outputs.
+services:
+  lineage-builder:
+    environment:
+      SOURCE_REFERENCE: /android/reference
+    volumes:
+      - type: bind
+        source: ../android/realme6
+        target: /android/reference
+        read_only: true
+        bind:
+          create_host_path: false

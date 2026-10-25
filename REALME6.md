@@ -1,5 +1,9 @@
 # Realme 6 RMX2001 community build profile
 
+For the newer-version investigation, see the
+[LineageOS 24 feasibility assessment](REALME6-LINEAGE24.md). The active profile
+below remains LineageOS 21; a working LineageOS 24 port has not been established.
+
 Select `--profile realme6` for a LineageOS 21.0 (Android 14) build targeting
 `RMX2001L1`. That product name is defined by the community device tree; it is not
 a replacement for the phone's model number, RMX2001.

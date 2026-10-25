@@ -4,9 +4,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE=${BUILD_PROFILE:-pixel}
 if [[ $# == 2 && $1 == --profile ]]; then PROFILE=$2
-elif [[ $# != 0 ]]; then echo "Usage: bash monitor_docker.sh [--profile pixel|realme6]" >&2; exit 2
+elif [[ $# != 0 ]]; then echo "Usage: bash monitor_docker.sh [--profile pixel|realme6|realme6-24]" >&2; exit 2
 fi
-case "$PROFILE" in pixel|realme6) ;; *) echo "Unknown profile: $PROFILE" >&2; exit 2 ;; esac
+case "$PROFILE" in pixel|realme6|realme6-24) ;; *) echo "Unknown profile: $PROFILE" >&2; exit 2 ;; esac
 export BUILD_PROFILE="$PROFILE" COMPOSE_PROJECT_NAME="lineage-$PROFILE"
 container_id=$(docker compose -f "$SCRIPT_DIR/docker_env/docker-compose.yml" ps -aq lineage-builder)
 [[ -n "$container_id" ]] || { echo "No workflow container found for $PROFILE. Run bootstrap_docker.sh first." >&2; exit 1; }
